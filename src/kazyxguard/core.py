@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
-from typing import Iterable
+from collections.abc import Iterable
+from enum import StrEnum
 
 
-class Effect(str, Enum):
+class Effect(StrEnum):
     """The effect a policy rule has on a matching request."""
 
     ALLOW = "allow"
