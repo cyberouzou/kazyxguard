@@ -13,6 +13,20 @@ _ROOT_KEYS = {"version", "rules"}
 _RULE_KEYS = {"subject", "action", "resource", "effect"}
 
 
+class _DuplicatePolicyKeyError(ValueError):
+    """Raised when a JSON object contains the same key more than once."""
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object while rejecting duplicate keys at every nesting level."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicatePolicyKeyError(f"duplicate JSON key {key!r}")
+        result[key] = value
+    return result
+
+
 def load_policy(path: str | Path) -> PolicyEngine:
     """Load a version-1 JSON policy file and validate its complete structure.
 
@@ -21,16 +35,19 @@ def load_policy(path: str | Path) -> PolicyEngine:
     """
     policy_path = Path(path)
     try:
-        size = policy_path.stat().st_size
+        raw = policy_path.read_bytes()
     except OSError as exc:
-        raise ValueError(f"cannot access policy file: {policy_path}") from exc
+        raise ValueError("cannot read policy file") from exc
 
-    if size > _MAX_POLICY_BYTES:
+    if len(raw) > _MAX_POLICY_BYTES:
         raise ValueError("policy file exceeds the 1 MB size limit")
 
     try:
-        data: Any = json.loads(policy_path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        text = raw.decode("utf-8")
+        data: Any = json.loads(text, object_pairs_hook=_unique_object)
+    except _DuplicatePolicyKeyError as exc:
+        raise ValueError(f"policy file contains {exc}") from exc
+    except (UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError("policy file must be readable UTF-8 JSON") from exc
 
     if not isinstance(data, dict) or set(data) != _ROOT_KEYS:
