@@ -87,3 +87,31 @@ def test_malformed_json_is_rejected(tmp_path) -> None:
     path.write_text("{bad json", encoding="utf-8")
     with pytest.raises(ValueError, match="UTF-8 JSON"):
         load_policy(path)
+
+
+def test_duplicate_json_keys_are_rejected(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text(
+        '{"version": 1, "rules": [], "version": 1}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_policy(path)
+
+
+def test_duplicate_keys_inside_rule_are_rejected(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text(
+        '{"version": 1, "rules": [{"subject": "agent:a", "subject": "agent:b",'
+        '"action": "file:read", "resource": "x", "effect": "allow"}]}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        load_policy(path)
+
+
+def test_policy_file_size_limit_is_enforced(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_bytes(b" " * 1_000_001)
+    with pytest.raises(ValueError, match="1 MB size limit"):
+        load_policy(path)
