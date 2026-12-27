@@ -115,3 +115,18 @@ def test_policy_file_size_limit_is_enforced(tmp_path) -> None:
     path.write_bytes(b" " * 1_000_001)
     with pytest.raises(ValueError, match="1 MB size limit"):
         load_policy(path)
+
+
+
+def test_invalid_utf8_policy_is_rejected(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_bytes(b'{"version": 1, "rules": []}\xff')
+    with pytest.raises(ValueError, match="UTF-8 JSON"):
+        load_policy(path)
+
+
+def test_policy_file_must_be_a_json_object(tmp_path) -> None:
+    path = tmp_path / "policy.json"
+    path.write_text("null", encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly 'version' and 'rules'"):
+        load_policy(path)
