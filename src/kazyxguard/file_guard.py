@@ -48,8 +48,8 @@ class ProtectedFileService:
             # denied resource exists, while still rejecting paths outside root.
             target = (self._root / requested).resolve(strict=False)
             resource = target.relative_to(self._root).as_posix()
-        except (OSError, ValueError) as exc:
-            raise ValueError("requested path is outside the protected root") from exc
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise ValueError("requested path is invalid or outside the protected root") from exc
 
         decision: Decision = self._policy.evaluate(subject, "file:read", resource)
         if self._audit_sink is not None:
