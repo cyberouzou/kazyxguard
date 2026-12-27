@@ -1,9 +1,9 @@
 """Demonstrate allow, explicit deny, default deny, and audit events."""
 
-from pathlib import Path
-
 from kazyxguard.file_guard import ProtectedFileService
 from kazyxguard.policy_io import load_policy
+
+from pathlib import Path
 
 
 ROOT = Path(__file__).parent
