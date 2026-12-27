@@ -57,3 +57,17 @@ Early development. Architecture, implementation, and security evaluations are ev
 ## Disclaimer
 
 KazyxGuard is intended for defensive security research, authorized testing, and educational purposes. Experimental results do not constitute a guarantee of production-grade security.
+
+
+## Run the Zero Trust file-access demo
+
+The first end-to-end slice contains a policy decision engine and a file-access enforcement point. The demo shows explicit allow, explicit deny, default deny, path traversal rejection, and audit events.
+
+```bash
+python -m pip install -e ".[dev]"
+python examples/demo_protected_files.py
+pytest -q
+ruff check .
+```
+
+See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations. This is a local prototype, not a production Zero Trust deployment; the caller-provided subject is not authenticated yet.
