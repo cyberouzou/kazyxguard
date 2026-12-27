@@ -22,5 +22,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Run unit tests
         run: python -m pytest
+      - name: Run protected-file demo
+        run: python examples/demo_protected_files.py
       - name: Check lint
         run: python -m ruff check .
