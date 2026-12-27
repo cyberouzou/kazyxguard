@@ -11,6 +11,7 @@ def protected_root(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "secrets").mkdir()
     (tmp_path / "docs" / "public.txt").write_text("public demo data", encoding="utf-8")
+    (tmp_path / "docs" / "unknown.txt").write_text("unlisted demo data", encoding="utf-8")
     (tmp_path / "secrets" / "credentials.txt").write_text(
         "DEMO-SECRET-NOT-FOR-READING", encoding="utf-8"
     )
