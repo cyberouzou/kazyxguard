@@ -61,13 +61,19 @@ class Decision:
 
 
 class PolicyEngine:
-    """Evaluate rules deterministically with default-deny semantics."""
+    """Evaluate exact-match rules deterministically with default-deny semantics.
+
+    The engine is an in-process decision component. It does not authenticate
+    subjects or enforce operating-system permissions on its own.
+    """
 
     def __init__(self, rules: Iterable[PolicyRule] = ()) -> None:
-        self._rules = tuple(rules)
+        # Snapshot the input so later mutations of a caller-owned list cannot
+        # change the engine's behavior.
+        rule_snapshot = tuple(rules)
         effects_by_tuple: dict[tuple[str, str, str], Effect] = {}
 
-        for rule in self._rules:
+        for rule in rule_snapshot:
             if not isinstance(rule, PolicyRule):
                 raise ValueError("all rules must be PolicyRule instances")
             key = (rule.subject, rule.action, rule.resource)
@@ -78,21 +84,19 @@ class PolicyEngine:
                 )
             effects_by_tuple[key] = rule.effect
 
+        # A dictionary makes exact-match evaluation independent of the total
+        # number of configured rules, apart from normal hash-table behavior.
+        self._effects_by_tuple = effects_by_tuple
+
     def evaluate(self, subject: str, action: str, resource: str) -> Decision:
         """Return an authorization decision for the exact request tuple."""
         _validate_identifier(subject, "subject")
         _validate_identifier(action, "action")
         _validate_identifier(resource, "resource")
 
-        matching = [
-            rule
-            for rule in self._rules
-            if (rule.subject, rule.action, rule.resource)
-            == (subject, action, resource)
-        ]
-
-        if any(rule.effect is Effect.DENY for rule in matching):
+        effect = self._effects_by_tuple.get((subject, action, resource))
+        if effect is Effect.DENY:
             return Decision(False, "EXPLICIT_DENY", subject, action, resource)
-        if any(rule.effect is Effect.ALLOW for rule in matching):
+        if effect is Effect.ALLOW:
             return Decision(True, "EXPLICIT_ALLOW", subject, action, resource)
         return Decision(False, "DEFAULT_DENY", subject, action, resource)
