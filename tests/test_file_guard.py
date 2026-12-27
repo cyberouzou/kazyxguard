@@ -45,7 +45,9 @@ def test_unknown_resource_is_denied_by_default(service):
         service.read_text("agent:research", "docs/unknown.txt")
 
 
-@pytest.mark.parametrize("path", ["../outside.txt", "/etc/passwd", "docs/../secrets/credentials.txt"])
+@pytest.mark.parametrize(
+    "path", ["../outside.txt", "/etc/passwd", "docs/../secrets/credentials.txt"]
+)
 def test_path_traversal_and_absolute_paths_are_rejected(service, path):
     with pytest.raises(ValueError, match="relative path"):
         service.read_text("agent:research", path)
