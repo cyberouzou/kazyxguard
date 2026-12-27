@@ -45,6 +45,11 @@ def test_unknown_resource_is_denied_by_default(service):
         service.read_text("agent:research", "docs/unknown.txt")
 
 
+def test_missing_resource_is_denied_without_revealing_existence(service):
+    with pytest.raises(PermissionError, match="DEFAULT_DENY"):
+        service.read_text("agent:research", "docs/does-not-exist.txt")
+
+
 @pytest.mark.parametrize(
     "path", ["../outside.txt", "/etc/passwd", "docs/../secrets/credentials.txt"]
 )
