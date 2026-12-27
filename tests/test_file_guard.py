@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+import pytest
+
+from kazyxguard.core import Effect, PolicyEngine, PolicyRule
+from kazyxguard.file_guard import ProtectedFileService
+
+
+@pytest.fixture
+def protected_root(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "secrets").mkdir()
+    (tmp_path / "docs" / "public.txt").write_text("public demo data", encoding="utf-8")
+    (tmp_path / "secrets" / "credentials.txt").write_text(
+        "DEMO-SECRET-NOT-FOR-READING", encoding="utf-8"
+    )
+    return tmp_path
+
+
+@pytest.fixture
+def service(protected_root):
+    policy = PolicyEngine(
+        [
+            PolicyRule("agent:research", "file:read", "docs/public.txt", Effect.ALLOW),
+            PolicyRule(
+                "agent:research", "file:read", "secrets/credentials.txt", Effect.DENY
+            ),
+        ]
+    )
+    return ProtectedFileService(protected_root, policy)
+
+
+def test_allowed_file_is_read(service):
+    assert service.read_text("agent:research", "docs/public.txt") == "public demo data"
+
+
+def test_explicitly_denied_file_is_not_returned(service):
+    with pytest.raises(PermissionError, match="EXPLICIT_DENY"):
+        service.read_text("agent:research", "secrets/credentials.txt")
+
+
+def test_unknown_resource_is_denied_by_default(service):
+    with pytest.raises(PermissionError, match="DEFAULT_DENY"):
+        service.read_text("agent:research", "docs/unknown.txt")
+
+
+@pytest.mark.parametrize("path", ["../outside.txt", "/etc/passwd", "docs/../secrets/credentials.txt"])
+def test_path_traversal_and_absolute_paths_are_rejected(service, path):
+    with pytest.raises(ValueError, match="relative path"):
+        service.read_text("agent:research", path)
+
+
+def test_symlink_cannot_escape_protected_root(service, protected_root, tmp_path):
+    outside = tmp_path.parent / "kazyxguard-outside-secret.txt"
+    outside.write_text("outside", encoding="utf-8")
+    link = protected_root / "docs" / "escape.txt"
+    try:
+        link.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not supported in this environment")
+
+    with pytest.raises(ValueError, match="outside the protected root"):
+        service.read_text("agent:research", "docs/escape.txt")
+
+
+def test_audit_event_is_emitted_without_file_content(protected_root):
+    events = []
+    service = ProtectedFileService(
+        protected_root,
+        PolicyEngine(
+            [PolicyRule("agent:research", "file:read", "docs/public.txt", Effect.ALLOW)]
+        ),
+        audit_sink=events.append,
+    )
+
+    service.read_text("agent:research", "docs/public.txt")
+
+    assert len(events) == 1
+    assert events[0]["event_type"] == "authorization_decision"
+    assert events[0]["allowed"] is True
+    assert events[0]["resource"] == "docs/public.txt"
+    assert "public demo data" not in str(events[0])
+
+
+def test_denied_access_is_audited(protected_root):
+    events = []
+    service = ProtectedFileService(
+        protected_root, PolicyEngine(), audit_sink=events.append
+    )
+
+    with pytest.raises(PermissionError):
+        service.read_text("agent:research", "docs/public.txt")
+
+    assert events[0]["allowed"] is False
+    assert events[0]["reason_code"] == "DEFAULT_DENY"
