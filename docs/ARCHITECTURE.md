@@ -8,29 +8,34 @@ KazyxGuard is intended to provide an auditable Zero Trust authorization layer fo
 
 ## 2. First vertical slice
 
-1. A trusted caller supplies a subject, action, and resource.
-2. Core validates the identifiers and evaluates configured policy rules.
-3. The evaluator returns a structured allow/deny decision and stable reason code.
-4. The caller can emit a minimal audit event from that decision.
-5. Unit tests verify expected decisions, invalid input, and conflicting policy.
+The development branch now contains a local, read-only file-access path:
 
-No LLM output is trusted to grant access. A model may eventually propose an action, but Core must independently authorize it before execution.
+1. A caller supplies a subject and relative file path.
+2. The PEP rejects absolute paths and `..` traversal, resolves the target beneath a fixed root, and rejects paths resolving outside that root.
+3. Core evaluates the exact `subject`, `file:read`, and canonical resource tuple.
+4. A denied request raises before file contents are read; denied requests do not reveal whether a missing resource exists.
+5. An optional audit sink receives a minimal decision event without file contents.
+6. Unit tests cover allow, explicit deny, default deny, missing resources, path traversal, symlink escape, and audit events.
+
+The caller-provided subject is not authenticated yet. The PEP is a local demonstration boundary, not a production sandbox, and path resolution followed by file opening does not eliminate all TOCTOU races.
+
+No LLM output is trusted to grant access. A model may propose an action, but Core must independently authorize it before execution.
 
 ## 3. Logical components
 
     Untrusted request / agent proposal
                   |
                   v
-       Integration adapter (future)
+       Local caller / future agent adapter
                   |
                   v
-       Core policy evaluator
-           |            |
-           v            v
-        Decision    Audit event
-           |
-           v
-    Protected operation (future enforcement adapter)
+       ProtectedFileService (PEP)
+          |                 |
+          v                 v
+    Core policy engine   Audit sink
+          |
+          v
+   Read file only if allowed
 
 - **Core:** policy model, input validation, deterministic evaluation, reason codes.
 - **AI Shield (future):** adapter around agent and MCP tool calls; retrieved content and tool output remain untrusted data.
