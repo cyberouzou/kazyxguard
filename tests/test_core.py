@@ -51,6 +51,27 @@ def test_conflicting_duplicate_rules_are_rejected() -> None:
         PolicyEngine([rule(Effect.ALLOW), rule(Effect.DENY)])
 
 
+def test_identical_duplicate_rules_are_deterministic() -> None:
+    engine = PolicyEngine([rule(Effect.ALLOW), rule(Effect.ALLOW)])
+    decision = engine.evaluate("agent:research", "file:read", "docs/public.txt")
+    assert decision.allowed
+    assert decision.reason_code == "EXPLICIT_ALLOW"
+
+
+def test_engine_takes_immutable_snapshot_of_input_rules() -> None:
+    rules = [rule(Effect.ALLOW)]
+    engine = PolicyEngine(rules)
+    rules.clear()
+
+    decision = engine.evaluate("agent:research", "file:read", "docs/public.txt")
+    assert decision.allowed
+
+
+def test_non_policy_rule_is_rejected() -> None:
+    with pytest.raises(ValueError, match="PolicyRule"):
+        PolicyEngine([object()])  # type: ignore[list-item]
+
+
 @pytest.mark.parametrize("value", ["", " ", " agent ", None, 123])
 def test_invalid_request_identifiers_are_rejected(value: object) -> None:
     with pytest.raises(ValueError):
