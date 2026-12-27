@@ -21,13 +21,13 @@ requests = [
 ]
 
 for subject, resource in requests:
-    print(f"\\nREQUEST subject={subject} resource={resource}")
+    print(f"\nREQUEST subject={subject} resource={resource}")
     try:
         print("RESULT ALLOW")
         print(service.read_text(subject, resource), end="")
     except (PermissionError, ValueError) as exc:
         print(f"RESULT DENY ({exc})")
 
-print("\\nAUDIT EVENTS (no file contents):")
+print("\nAUDIT EVENTS (no file contents):")
 for event in events:
     print(event)
