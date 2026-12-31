@@ -37,7 +37,7 @@ flowchart TD
 - On supported POSIX systems, traverses from a directory descriptor using `O_NOFOLLOW` and directory-relative opens. Symlink components and non-regular files are rejected.
 - Reads at most 1 MiB by default; the limit is configurable.
 - The root directory and its parent directories must be controlled by a trusted administrator.
-- Audit is optional in the library constructor. A security-sensitive deployment must configure a reliable audit sink and treat audit failure as a denial.
+- A callable audit sink is mandatory and receives the decision before the file is opened. If the sink fails, the file operation is not attempted. Production deployments must still provide durable, access-controlled storage.
 
 ### HTTP API adapter
 
