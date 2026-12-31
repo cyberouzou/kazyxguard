@@ -5,7 +5,6 @@ from pathlib import Path
 from kazyxguard.file_guard import ProtectedFileService
 from kazyxguard.policy_io import load_policy
 
-
 ROOT = Path(__file__).parent
 events: list[dict[str, str | bool]] = []
 service = ProtectedFileService(
