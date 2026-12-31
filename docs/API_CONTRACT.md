@@ -60,7 +60,7 @@ The API adds `Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Opti
 
 ## Audit
 
-The PEP emits minimal decision events if an audit sink is configured. The example runner writes JSON records to standard output. File contents and bearer tokens are not included. Output is not durable or tamper-evident. A deployment that requires auditable access must configure and test a reliable sink.
+The file PEP requires an audit sink and writes a minimal decision event before opening the file. The example runner writes JSON records to standard output. File contents and bearer tokens are not included. Output is not durable or tamper-evident; production needs a reliable, access-controlled sink.
 
 ## Operational limitations
 
