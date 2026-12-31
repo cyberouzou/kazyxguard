@@ -5,10 +5,12 @@ from __future__ import annotations
 import hmac
 from collections.abc import Mapping
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from .file_guard import ProtectedFileService
+
+_MIN_TOKEN_LENGTH = 32
 
 
 class FileReadResponse(BaseModel):
@@ -22,26 +24,40 @@ def create_app(
     file_service: ProtectedFileService,
     token_subjects: Mapping[str, str],
 ) -> FastAPI:
-    """Create an API whose bearer tokens map to trusted server-side subjects.
+    """Create an API mapping strong bearer tokens to trusted server-side subjects.
 
-    Tokens must be generated and provisioned by the embedding deployment.
-    Callers never submit a subject identifier; it is derived from the token
-    mapping. This is a minimal prototype, not a complete identity provider.
+    This mapping is a small local identity adapter, not a complete identity
+    provider. The caller must provision random tokens securely and serve the
+    application only over a trusted transport. The demo binds to loopback.
     """
     token_subjects = dict(token_subjects)
     if not token_subjects:
         raise ValueError("at least one API token must be configured")
-    if any(
-        not token or not token.isascii() or not subject.strip()
-        for token, subject in token_subjects.items()
-    ):
-        raise ValueError("tokens and mapped subjects must be non-empty")
+    for token, subject in token_subjects.items():
+        if not isinstance(token, str) or not token.isascii() or len(token) < _MIN_TOKEN_LENGTH:
+            raise ValueError("API tokens must be ASCII strings of at least 32 characters")
+        if (
+            not isinstance(subject, str)
+            or not subject.strip()
+            or subject != subject.strip()
+        ):
+            raise ValueError("mapped subjects must be non-empty strings without surrounding whitespace")
 
     app = FastAPI(
         title="KazyxGuard API",
         version="0.1.0",
         description="Authenticated API for policy-controlled protected-file reads.",
     )
+
+    @app.middleware("http")
+    async def set_security_headers(request: Request, call_next):
+        """Prevent caching of potentially sensitive responses and MIME sniffing."""
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     def authenticate(authorization: str | None) -> str:
         if not authorization:
@@ -51,6 +67,7 @@ def create_app(
             raise HTTPException(status_code=401, detail="Invalid bearer authentication")
         if not supplied_token.isascii():
             raise HTTPException(status_code=401, detail="Invalid bearer token")
+
         subject = None
         for expected_token, mapped_subject in token_subjects.items():
             if hmac.compare_digest(supplied_token, expected_token):
