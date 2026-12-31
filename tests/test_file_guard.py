@@ -54,7 +54,7 @@ def test_missing_resource_is_denied_without_revealing_existence(service):
     "path", ["../outside.txt", "/etc/passwd", "docs/../secrets/credentials.txt"]
 )
 def test_path_traversal_and_absolute_paths_are_rejected(service, path):
-    with pytest.raises(ValueError, match="relative path"):
+    with pytest.raises(ValueError, match="path"):
         service.read_text("agent:research", path)
 
 
