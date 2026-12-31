@@ -26,7 +26,7 @@ class ProtectedFileService:
         self,
         root: str | Path,
         policy: PolicyEngine,
-        audit_sink: AuditSink | None = None,
+        audit_sink: AuditSink,
         *,
         max_file_bytes: int = _DEFAULT_MAX_FILE_BYTES,
     ) -> None:
@@ -39,6 +39,8 @@ class ProtectedFileService:
             raise ValueError("max_file_bytes must be a positive integer")
         if not all(hasattr(os, name) for name in ("O_NOFOLLOW", "O_DIRECTORY")):
             raise RuntimeError("secure descriptor-relative file access requires POSIX O_NOFOLLOW")
+        if not callable(audit_sink):
+            raise ValueError("an audit sink is required")
         self._policy = policy
         self._audit_sink = audit_sink
         self._max_file_bytes = max_file_bytes
@@ -107,9 +109,8 @@ class ProtectedFileService:
         resource = "/".join(parts)
         decision: Decision = self._policy.evaluate(subject, "file:read", resource)
 
-        # If audit is configured, its failure prevents the protected operation.
-        if self._audit_sink is not None:
-            self._audit_sink(decision.to_audit_event())
+        # Audit is mandatory; if the write fails, the protected operation is not attempted.
+        self._audit_sink(decision.to_audit_event())
         if not decision.allowed:
             raise PermissionError(f"{decision.reason_code}: access denied")
 
