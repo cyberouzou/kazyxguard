@@ -23,8 +23,9 @@ requests = [
 for subject, resource in requests:
     print(f"\nREQUEST subject={subject} resource={resource}")
     try:
+        content = service.read_text(subject, resource)
         print("RESULT ALLOW")
-        print(service.read_text(subject, resource), end="")
+        print(content, end="")
     except (PermissionError, ValueError) as exc:
         print(f"RESULT DENY ({exc})")
 
