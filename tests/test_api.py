@@ -19,7 +19,7 @@ def make_client(tmp_path):
     service = ProtectedFileService(tmp_path, policy)
     app = create_app(
         service,
-        {"valid-token": "agent:research", "other-token": "agent:other"},
+        {"valid-token-" + "a" * 32: "agent:research", "other-token-" + "b" * 32: "agent:other"},
     )
     return TestClient(app)
 
@@ -51,7 +51,7 @@ def test_valid_token_can_read_explicitly_allowed_file(tmp_path):
 
     response = client.get(
         "/v1/files/public.txt",
-        headers={"Authorization": "Bearer valid-token"},
+        headers={"Authorization": "Bearer valid-token-" + "a" * 32},
     )
 
     assert response.status_code == 200
@@ -79,7 +79,7 @@ def test_client_cannot_choose_a_more_privileged_subject(tmp_path):
 
     response = client.get(
         "/v1/files/public.txt?subject=agent%3Aresearch",
-        headers={"Authorization": "Bearer other-token"},
+        headers={"Authorization": "Bearer other-token-" + "b" * 32},
     )
 
     assert response.status_code == 403
@@ -95,3 +95,26 @@ def test_default_deny_does_not_disclose_missing_resource(tmp_path):
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Access denied"}
+
+
+
+def test_api_rejects_short_bearer_tokens(tmp_path):
+    (tmp_path / "public.txt").write_text("content", encoding="utf-8")
+    service = ProtectedFileService(tmp_path, PolicyEngine())
+
+    try:
+        create_app(service, {"short": "agent:research"})
+    except ValueError as exc:
+        assert "at least 32 characters" in str(exc)
+    else:
+        raise AssertionError("short bearer token was accepted")
+
+
+def test_sensitive_responses_are_not_cacheable(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
