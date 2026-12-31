@@ -113,7 +113,7 @@ def test_api_rejects_invalid_subject_mapping(tmp_path):
     service = ProtectedFileService(tmp_path, PolicyEngine())
 
     with pytest.raises(ValueError, match="mapped subjects"):
-        create_app({"valid-token-" + "a" * 32: " "}, service)
+        create_app(service, {"valid-token-" + "a" * 32: " "})
 
 
 def test_sensitive_responses_are_not_cacheable(tmp_path):
