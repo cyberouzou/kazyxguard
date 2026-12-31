@@ -61,7 +61,7 @@ KazyxGuard is intended for defensive security research, authorized testing, and 
 
 ## Run the Zero Trust file-access demo
 
-The first end-to-end slice contains a policy decision engine and a file-access enforcement point. The demo shows explicit allow, explicit deny, default deny, path traversal rejection, and audit events.
+The first end-to-end slice contains a policy decision engine, a file-access enforcement point (PEP), and a minimal authenticated HTTP API. The local demo shows explicit allow, explicit deny, default deny, path traversal rejection, and audit events. The API derives the subject from a server-side bearer-token mapping; clients cannot choose their own identity.
 
 ```bash
 python -m pip install -e ".[dev]"
@@ -70,4 +70,20 @@ pytest -q
 ruff check .
 ```
 
-See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations. This is a local prototype, not a production Zero Trust deployment; the caller-provided subject is not authenticated yet.
+See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations.
+
+### Run the authenticated API locally
+
+```bash
+python -m pip install -e ".[dev]"
+export KAZYXGUARD_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python examples/run_api.py
+```
+
+In another terminal, use the same token:
+
+```bash
+curl -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/docs/public.txt
+```
+
+The API listens on loopback only. Its demo token maps to the fixed identity `agent:research`; the client does not supply the subject. Do not expose this demo directly to a network or treat it as production authentication. See [the architecture](docs/ARCHITECTURE.md) and [Day 4 report](docs/DAY4_REPORT.md).
