@@ -67,8 +67,14 @@ def test_symlink_cannot_escape_protected_root(service, protected_root, tmp_path)
     except (OSError, NotImplementedError):
         pytest.skip("symlink creation is not supported in this environment")
 
+    symlink_service = ProtectedFileService(
+        protected_root,
+        PolicyEngine(
+            [PolicyRule("agent:research", "file:read", "docs/escape.txt", Effect.ALLOW)]
+        ),
+    )
     with pytest.raises(ValueError, match="unavailable or unsafe to open"):
-        service.read_text("agent:research", "docs/escape.txt")
+        symlink_service.read_text("agent:research", "docs/escape.txt")
 
 
 def test_audit_event_is_emitted_without_file_content(protected_root):
@@ -112,8 +118,14 @@ def test_symlink_inside_root_is_rejected(service, protected_root):
     except (OSError, NotImplementedError):
         pytest.skip("symlink creation is not supported in this environment")
 
+    symlink_service = ProtectedFileService(
+        protected_root,
+        PolicyEngine(
+            [PolicyRule("agent:research", "file:read", "docs/alias.txt", Effect.ALLOW)]
+        ),
+    )
     with pytest.raises(ValueError, match="unavailable or unsafe to open"):
-        service.read_text("agent:research", "docs/alias.txt")
+        symlink_service.read_text("agent:research", "docs/alias.txt")
 
 
 def test_file_size_limit_is_enforced(protected_root):
