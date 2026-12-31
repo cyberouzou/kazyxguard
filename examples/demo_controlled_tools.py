@@ -52,6 +52,6 @@ except PermissionError as exc:
 
 assert executed == ["echo"], f"unexpected tool execution: {executed}"
 assert events[0]["allowed"] is True
-assert events[1]["allowed"] is False
+assert events[2]["allowed"] is False
 print("PROOF: denied handler was not called")
 print("AUDIT:", json.dumps(events, sort_keys=True))
