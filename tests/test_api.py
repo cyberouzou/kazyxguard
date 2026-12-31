@@ -110,7 +110,7 @@ def test_api_rejects_short_bearer_tokens(tmp_path):
 
 def test_api_rejects_invalid_subject_mapping(tmp_path):
     (tmp_path / "public.txt").write_text("content", encoding="utf-8")
-    service = ProtectedFileService(tmp_path, PolicyEngine())
+    service = ProtectedFileService(tmp_path, PolicyEngine(), audit_sink=lambda event: None)
 
     with pytest.raises(ValueError, match="mapped subjects"):
         create_app(service, {"valid-token-" + "a" * 32: " "})
