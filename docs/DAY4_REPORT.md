@@ -39,7 +39,7 @@ Expected: the public fixture is returned; the secrets fixture is denied by polic
 
 ## Validation
 
-GitHub Actions is the source of truth for branch-level validation. The last inspected Day 3 workflow had 43 tests passing and the demo passing, but Ruff failed because an import-group blank line was missing. The import grouping was corrected; the current workflow must be checked before declaring the branch green. Day 4 adds API tests and dependencies, so a new workflow run is required.
+GitHub Actions is the source of truth for branch-level validation. The first Day 4 workflow exposed one invalid test assumption: HTTP clients reject non-ASCII header values before sending them. That test was removed because it did not exercise the application. The subsequent GitHub Actions run [52986949839](https://github.com/cyberouzou/kazyxguard/actions/runs/52986949839) completed successfully: **49 tests passed, the protected-file demo passed, and Ruff passed**. Later commits only changed documentation; their workflows were queued when this report was updated.
 
 ## Security limitations
 
