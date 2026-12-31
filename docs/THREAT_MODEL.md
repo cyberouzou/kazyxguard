@@ -28,24 +28,27 @@
 - A compromised integration that ignores or changes the Core decision.
 - An operator who can alter local policy or logs.
 
-The prototype does not defend against a fully compromised host, malicious administrator, arbitrary memory modification, or an executor that bypasses the policy engine.
+The prototype does not defend against a fully compromised host, malicious administrator, arbitrary memory modification, or an executor that bypasses the policy engine. The HTTP demo's bearer-token mapping is a basic local identity binding, not a production identity provider.
 
 ## 4. Threats and mitigations
 
 | Threat | Example | Prototype mitigation | Residual risk |
 |---|---|---|---|
-| Unauthorized action | Unknown subject requests a sensitive action | Exact matching and default deny | Subject may be spoofed unless integration authenticates it |
+| Unauthorized action | Unknown subject requests a sensitive action | Exact matching and default deny | Local library callers can still assert a subject; HTTP demo relies on a configured bearer token |
 | Policy ambiguity | Same tuple has allow and deny | Reject contradictory duplicates; deny wins across matching rules | Complex policy composition needs separate specification |
 | Malformed input | Empty or whitespace-only identifiers | Validate identifiers and fail closed | Richer inputs need additional schema validation |
 | Prompt injection | Retrieved text tells an agent to exfiltrate a file | Core does not treat text as policy | No AI/MCP adapter exists yet; model behaviour itself is not controlled |
 | Decision bypass | Integration executes after a deny result | Enforcement adapter must stop execution | A library cannot stop a caller that ignores its decision |
 | Audit leakage | Logs include tokens or full prompts | Minimal decision record only | Caller may separately log sensitive data |
 | Policy tampering | Local policy is modified | Out of scope for in-memory prototype | Future policy loading needs permissions and integrity controls |
-| Denial of service | Repeated requests or huge policies | No remote service in first milestone | Rate limits and resource bounds needed for future service adapters |
+| Denial of service | Repeated HTTP requests or huge policies | Policy files are size-limited; API demo binds to loopback | Rate limiting, quotas, and production server hardening are not implemented |
+| Token theft or reuse | An attacker obtains the demo bearer token | Token is required and mapped server-side; token comparison is constant-time | No rotation, revocation, short-lived tokens, TLS termination, or external identity provider |
+| Network exposure | Operator binds demo API to a public interface | Example runner explicitly binds to 127.0.0.1 | Deployment configuration can bypass this safety; do not expose the demo directly |
 
 ## 5. Trust boundaries
 
-- **Request boundary:** all request fields are untrusted until validated.
+- **Request boundary:** all request fields are untrusted until validated; the HTTP endpoint accepts no client-supplied subject.
+- **Identity boundary:** the API maps a bearer token to a subject using trusted server-side configuration; token provisioning and revocation are outside the current prototype.
 - **Policy boundary:** rules are security-sensitive configuration and must be validated.
 - **AI content boundary:** model output, retrieved content, and tool responses are data, not authorization instructions.
 - **Enforcement boundary:** the component performing the operation must consult and obey the decision.
@@ -69,8 +72,8 @@ For future AI/MCP integration tests, use mock tools and synthetic prompt-injecti
 
 ## 8. Assumptions and open questions
 
-- The initial caller is responsible for authenticating the subject. Until identity binding exists, the subject string is only an asserted identifier.
+- The local library/demo caller is responsible for supplying a subject; it is not authenticated. The HTTP adapter binds a bearer token to a fixed subject through trusted in-process configuration, but this is not production identity management.
 - Policy configuration is supplied by the application, but validation is still required.
-- The prototype is a library, not a host security boundary.
+- The prototype is a library plus a minimal local HTTP adapter, not a host security boundary.
 - Audit output is structured but not yet cryptographically tamper-evident.
-- Wildcards, roles, policy files, identity providers, remote APIs, and OS-level enforcement are deliberately deferred.
+- Wildcards, roles, external identity providers, token rotation/revocation, TLS deployment, persistent tamper-evident audit storage, and OS-level enforcement are deliberately deferred.
