@@ -31,7 +31,10 @@ def create_app(
     token_subjects = dict(token_subjects)
     if not token_subjects:
         raise ValueError("at least one API token must be configured")
-    if any(not token or not token.isascii() or not subject.strip() for token, subject in token_subjects.items()):
+    if any(
+        not token or not token.isascii() or not subject.strip()
+        for token, subject in token_subjects.items()
+    ):
         raise ValueError("tokens and mapped subjects must be non-empty")
 
     app = FastAPI(
