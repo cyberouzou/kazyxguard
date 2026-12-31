@@ -17,7 +17,7 @@ The current repository contains:
 - a controlled Python tool executor that authorizes explicitly registered handlers before invocation and fails closed if the pre-execution audit write fails;
 - unit/integration tests, runnable demonstrations, GitHub Actions, Ruff, architecture documentation, and a threat model.
 
-The API demonstration is intended for loopback use. It does not provide TLS, token rotation/revocation, an external identity provider, rate limiting, durable audit storage, or a process/OS sandbox. File access is protected only when it passes through the PEP. The file service's audit sink remains optional; deployments that require auditable access must configure a reliable sink.
+The API demonstration is intended for loopback use. It does not provide TLS, token rotation/revocation, an external identity provider, rate limiting, durable audit storage, or a process/OS sandbox. File access is protected only when it passes through the PEP. The file service requires an audit sink and performs the decision audit before opening a file. The sink itself must be reliable and fail closed.
 
 ## Architecture and decision flow
 
