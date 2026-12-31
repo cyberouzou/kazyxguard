@@ -6,6 +6,10 @@ from kazyxguard.core import Effect, PolicyEngine, PolicyRule
 from kazyxguard.file_guard import ProtectedFileService
 
 
+def discard_audit_event(event: dict[str, str | bool]) -> None:
+    """Test sink for cases that do not inspect audit records."""
+
+
 @pytest.fixture
 def protected_root(tmp_path):
     (tmp_path / "docs").mkdir()
@@ -28,7 +32,7 @@ def service(protected_root):
             ),
         ]
     )
-    return ProtectedFileService(protected_root, policy)
+    return ProtectedFileService(protected_root, policy, audit_sink=discard_audit_event)
 
 
 def test_allowed_file_is_read(service):
@@ -58,7 +62,7 @@ def test_path_traversal_and_absolute_paths_are_rejected(service, path):
         service.read_text("agent:research", path)
 
 
-def test_symlink_cannot_escape_protected_root(service, protected_root, tmp_path):
+def test_symlink_cannot_escape_protected_root(protected_root, tmp_path):
     outside = tmp_path.parent / "kazyxguard-outside-secret.txt"
     outside.write_text("outside", encoding="utf-8")
     link = protected_root / "docs" / "escape.txt"
@@ -72,6 +76,7 @@ def test_symlink_cannot_escape_protected_root(service, protected_root, tmp_path)
         PolicyEngine(
             [PolicyRule("agent:research", "file:read", "docs/escape.txt", Effect.ALLOW)]
         ),
+        audit_sink=discard_audit_event,
     )
     with pytest.raises(ValueError, match="unavailable or unsafe to open"):
         symlink_service.read_text("agent:research", "docs/escape.txt")
@@ -109,8 +114,7 @@ def test_denied_access_is_audited(protected_root):
     assert events[0]["reason_code"] == "DEFAULT_DENY"
 
 
-
-def test_symlink_inside_root_is_rejected(service, protected_root):
+def test_symlink_inside_root_is_rejected(protected_root):
     target = protected_root / "docs" / "public.txt"
     link = protected_root / "docs" / "alias.txt"
     try:
@@ -123,6 +127,7 @@ def test_symlink_inside_root_is_rejected(service, protected_root):
         PolicyEngine(
             [PolicyRule("agent:research", "file:read", "docs/alias.txt", Effect.ALLOW)]
         ),
+        audit_sink=discard_audit_event,
     )
     with pytest.raises(ValueError, match="unavailable or unsafe to open"):
         symlink_service.read_text("agent:research", "docs/alias.txt")
@@ -136,6 +141,7 @@ def test_file_size_limit_is_enforced(protected_root):
         PolicyEngine(
             [PolicyRule("agent:research", "file:read", "docs/large.txt", Effect.ALLOW)]
         ),
+        audit_sink=discard_audit_event,
         max_file_bytes=10,
     )
 
@@ -147,3 +153,24 @@ def test_file_size_limit_is_enforced(protected_root):
 def test_ambiguous_paths_are_rejected(service, path):
     with pytest.raises(ValueError):
         service.read_text("agent:research", path)
+
+
+def test_audit_failure_prevents_file_open(protected_root):
+    def fail_audit(event: dict[str, str | bool]) -> None:
+        raise OSError("audit unavailable")
+
+    service = ProtectedFileService(
+        protected_root,
+        PolicyEngine(
+            [PolicyRule("agent:research", "file:read", "docs/public.txt", Effect.ALLOW)]
+        ),
+        audit_sink=fail_audit,
+    )
+
+    with pytest.raises(OSError, match="audit unavailable"):
+        service.read_text("agent:research", "docs/public.txt")
+
+
+def test_audit_sink_is_required(protected_root):
+    with pytest.raises(TypeError):
+        ProtectedFileService(protected_root, PolicyEngine())  # type: ignore[call-arg]
