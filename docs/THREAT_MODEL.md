@@ -38,7 +38,7 @@ The prototype does not defend against a fully compromised host, malicious admini
 | Policy ambiguity | Same tuple has allow and deny | Reject contradictory duplicates; deny wins across matching rules | Complex policy composition needs separate specification |
 | Malformed input | Empty or whitespace-only identifiers | Validate identifiers and fail closed | Richer inputs need additional schema validation |
 | Prompt injection | Retrieved text tells an agent to exfiltrate a file | Core does not treat text as policy | No AI/MCP adapter exists yet; model behaviour itself is not controlled |
-| Decision bypass | Integration executes after a deny result | Enforcement adapter must stop execution | A library cannot stop a caller that ignores its decision |
+| Decision bypass | Integration executes after a deny result | File PEP and controlled tool PEP stop before the handler on denial; regression tests assert no call | A library cannot stop a caller that bypasses these PEPs |\n| Unregistered tool invocation | Agent requests a tool not configured by the operator | Controlled tool PEP denies unregistered tools before execution | Registered handlers remain trusted code and require least privilege |\n| Audit backend failure | Audit sink fails before a sensitive tool invocation | Controlled tool PEP fails closed before invoking the handler | Failure after execution cannot roll back the completed operation |
 | Audit leakage | Logs include tokens or full prompts | Minimal decision record only | Caller may separately log sensitive data |
 | Policy tampering | Local policy is modified | Out of scope for in-memory prototype | Future policy loading needs permissions and integrity controls |
 | Denial of service | Repeated HTTP requests or huge policies | Policy files are size-limited; API demo binds to loopback | Rate limiting, quotas, and production server hardening are not implemented |
@@ -77,3 +77,12 @@ For future AI/MCP integration tests, use mock tools and synthetic prompt-injecti
 - The prototype is a library plus a minimal local HTTP adapter, not a host security boundary.
 - Audit output is structured but not yet cryptographically tamper-evident.
 - Wildcards, roles, external identity providers, token rotation/revocation, TLS deployment, persistent tamper-evident audit storage, and OS-level enforcement are deliberately deferred.
+
+
+## 9. Additional controls for the controlled tool PEP
+
+- **Asset:** integrity of the boundary between an AI-generated proposal and actual tool execution.
+- **Scenario:** an agent proposes a tool name or arguments that are not configured or authorized.
+- **Controls:** explicit registry, per-tool argument validator, exact policy tuple, required pre-execution audit write, default deny, and tests asserting the handler was not called on denial or pre-execution audit failure.
+- **Detection/evidence:** structured authorization decision event and tests in `tests/test_tool_guard.py`.
+- **Residual risk:** the subject must be established by a trusted caller; Python handlers and validators are trusted code; audit persistence and integrity depend on the sink; the component does not implement MCP transport or isolate a handler from the host.
