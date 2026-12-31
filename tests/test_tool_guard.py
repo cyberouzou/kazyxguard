@@ -1,0 +1,107 @@
+from __future__ import annotations
+
+import pytest
+
+from kazyxguard.core import Effect, PolicyEngine, PolicyRule
+from kazyxguard.tool_guard import ControlledToolExecutor, ToolSpec
+
+
+def test_allowed_tool_is_executed_and_audited():
+    calls = []
+    events = []
+    tool = ToolSpec(
+        "echo",
+        lambda args: calls.append(args["message"]) or args["message"],
+        lambda args: set(args) == {"message"} and isinstance(args["message"], str),
+    )
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:echo", Effect.ALLOW)]
+        ),
+        {"echo": tool},
+        events.append,
+    )
+
+    assert executor.invoke("agent:test", "echo", {"message": "hello"}) == "hello"
+    assert calls == ["hello"]
+    assert events[0]["event_type"] == "authorization_decision"
+    assert events[0]["allowed"] is True
+    assert events[1]["event_type"] == "tool_execution"
+
+
+def test_denied_tool_is_never_called():
+    calls = []
+    events = []
+    tool = ToolSpec("danger", lambda args: calls.append(args), lambda args: True)
+    executor = ControlledToolExecutor(PolicyEngine(), {"danger": tool}, events.append)
+
+    with pytest.raises(PermissionError, match="DEFAULT_DENY"):
+        executor.invoke("agent:test", "danger", {})
+
+    assert calls == []
+    assert events[0]["allowed"] is False
+    assert events[0]["reason_code"] == "DEFAULT_DENY"
+
+
+def test_unregistered_tool_is_denied_even_if_policy_would_allow():
+    events = []
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:ghost", Effect.ALLOW)]
+        ),
+        {},
+        events.append,
+    )
+
+    with pytest.raises(PermissionError, match="TOOL_NOT_REGISTERED"):
+        executor.invoke("agent:test", "ghost", {})
+
+    assert events[0]["reason_code"] == "TOOL_NOT_REGISTERED"
+    assert events[0]["allowed"] is False
+
+
+def test_invalid_arguments_never_reach_handler():
+    calls = []
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:echo", Effect.ALLOW)]
+        ),
+        {"echo": ToolSpec("echo", lambda args: calls.append(args), lambda args: False)},
+        lambda event: None,
+    )
+
+    with pytest.raises(ValueError, match="validation"):
+        executor.invoke("agent:test", "echo", {"unexpected": True})
+
+    assert calls == []
+
+
+def test_audit_failure_prevents_tool_execution():
+    calls = []
+
+    def fail_audit(event):
+        raise OSError("audit unavailable")
+
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:echo", Effect.ALLOW)]
+        ),
+        {"echo": ToolSpec("echo", lambda args: calls.append(args), lambda args: True)},
+        fail_audit,
+    )
+
+    with pytest.raises(OSError, match="audit unavailable"):
+        executor.invoke("agent:test", "echo", {})
+
+    assert calls == []
+
+
+def test_tool_names_and_registry_keys_are_validated():
+    with pytest.raises(ValueError, match="tool name"):
+        ToolSpec("../shell", lambda args: None, lambda args: True)
+    with pytest.raises(ValueError, match="registry keys"):
+        ControlledToolExecutor(
+            PolicyEngine(),
+            {"different": ToolSpec("echo", lambda args: None, lambda args: True)},
+            lambda event: None,
+        )
