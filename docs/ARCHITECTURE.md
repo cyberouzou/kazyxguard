@@ -4,7 +4,7 @@
 
 ## 1. Objective
 
-KazyxGuard is intended to provide an auditable Zero Trust authorization layer for local tools and, later, AI agents and MCP integrations. The first implementation is a Python library that makes deterministic policy decisions. It does not independently authenticate users, sandbox processes, or enforce operating-system permissions.
+KazyxGuard is an experimental security application built from a Python policy library and enforcement adapters. The branch now includes a local protected-file PEP and a minimal FastAPI HTTP adapter. The API maps bearer tokens to server-side subject identifiers before calling the PEP; it does not accept a client-selected subject. This is a demonstration identity boundary, not a complete identity provider, and it does not sandbox processes or enforce operating-system permissions.
 
 ## 2. First vertical slice
 
@@ -17,16 +17,16 @@ The development branch now contains a local, read-only file-access path:
 5. An optional audit sink receives a minimal decision event without file contents.
 6. Unit tests cover allow, explicit deny, default deny, missing resources, path traversal, symlink escape, and audit events.
 
-The caller-provided subject is not authenticated yet. The PEP is a local demonstration boundary, not a production sandbox, and path resolution followed by file opening does not eliminate all TOCTOU races.
+The local demo calls the PEP directly with a supplied subject and is not an authentication boundary. The HTTP demo authenticates a bearer token against an injected server-side mapping and derives the subject from that mapping. Token provisioning and rotation, TLS, rate limiting, persistent audit storage, and production deployment controls are not yet implemented. The PEP is not a production sandbox, and path resolution followed by file opening does not eliminate all TOCTOU races.
 
 No LLM output is trusted to grant access. A model may propose an action, but Core must independently authorize it before execution.
 
 ## 3. Logical components
 
-    Untrusted request / agent proposal
+    HTTP client / future AI or MCP adapter
                   |
                   v
-       Local caller / future agent adapter
+       FastAPI adapter (bearer-token mapping)
                   |
                   v
        ProtectedFileService (PEP)
@@ -74,7 +74,7 @@ Do not log credentials, access tokens, private keys, full prompts, retrieved doc
 
 ## 7. Deployment assumptions and non-goals
 
-Initial execution is in-process, with policies supplied by the application. There is no remote policy server, identity provider, daemon, kernel enforcement, process isolation, or production authentication.
+Initial execution is in-process behind a local FastAPI adapter, with policies supplied by the application. There is no remote policy server, external identity provider, daemon, kernel enforcement, process isolation, or production-grade authentication.
 
 The first version does not claim to prevent every prompt injection, protect a compromised host, or enforce permissions outside callers that consult the library. Any future API must add authentication, transport protection, rate limiting, and operational hardening; an HTTP endpoint alone is not an identity boundary.
 
