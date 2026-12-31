@@ -92,8 +92,28 @@ class ControlledToolExecutor:
         try:
             valid_arguments = spec.validate_args(dict(arguments))
         except Exception as exc:
+            self._audit_sink(
+                {
+                    "event_type": "authorization_decision",
+                    "allowed": False,
+                    "reason_code": "INVALID_ARGUMENTS",
+                    "subject": subject,
+                    "action": "tool:invoke",
+                    "resource": resource,
+                }
+            )
             raise ValueError("tool arguments failed validation") from exc
         if not valid_arguments:
+            self._audit_sink(
+                {
+                    "event_type": "authorization_decision",
+                    "allowed": False,
+                    "reason_code": "INVALID_ARGUMENTS",
+                    "subject": subject,
+                    "action": "tool:invoke",
+                    "resource": resource,
+                }
+            )
             raise ValueError("tool arguments failed validation")
 
         decision: Decision = self._policy.evaluate(subject, "tool:invoke", resource)
