@@ -9,7 +9,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from .core import Decision, PolicyEngine
 
@@ -17,7 +16,7 @@ AuditEvent = dict[str, str | bool]
 AuditSink = Callable[[AuditEvent], None]
 ToolHandler = Callable[[dict[str, object]], object]
 ArgumentValidator = Callable[[dict[str, object]], bool]
-_TOOL_NAME = re.compile(r"[a-z][a-z0-9_.-]{0,63}\\Z")
+_TOOL_NAME = re.compile(r"[a-z][a-z0-9_.-]{0,63}\Z")
 
 
 @dataclass(frozen=True, slots=True)
