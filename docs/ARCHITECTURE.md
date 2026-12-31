@@ -87,3 +87,37 @@ Before adding an integration, require:
 - unit and integration tests for allowed and denied paths;
 - structured, minimal audit evidence;
 - documented limitations and reproducible setup.
+
+
+## 9. Controlled tool execution PEP
+
+The current branch adds `src/kazyxguard/tool_guard.py`, a local execution boundary
+for explicitly registered Python callables. It receives a trusted subject, validates
+the tool name and arguments, resolves a registered `ToolSpec`, evaluates the exact
+policy tuple `(subject, tool:invoke, tool:<name>)`, writes the decision to a required
+audit sink, and only then invokes an allowed handler. Unknown tools are denied even
+if a policy accidentally contains an allow rule for them. An audit failure before
+execution prevents the handler from running.
+
+This is a demonstrator for the enforcement contract needed by AI/MCP adapters, not
+an MCP transport implementation. The caller must establish the subject outside the
+LLM; validators and handlers are trusted code. The handler's result is untrusted
+input to downstream AI components. There is no shell execution, OS sandbox, MCP
+session handling, durable audit backend, or general prompt-injection prevention.
+See [TOOL_EXECUTION.md](TOOL_EXECUTION.md) for the contract and residual risks.
+
+### Updated execution flow
+
+```mermaid
+flowchart TD
+    C[Trusted caller boundary] --> V[Validate tool name and arguments]
+    V --> R{Tool registered?}
+    R -- No --> D[Deny and audit]
+    R -- Yes --> P[Core / PDP policy decision]
+    P --> A[Write decision audit event]
+    A -->|Audit failure| F[Fail closed: do not execute]
+    A -->|Explicit allow| E[Invoke registered handler]
+    A -->|Deny| D
+    E --> O[Audit execution outcome]
+    O --> U[Return tool result as untrusted data]
+```
