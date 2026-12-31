@@ -59,7 +59,7 @@ The first version was implemented as a Python library; a minimal FastAPI adapter
 - Treat homomorphic encryption as a separate research module with performance and accuracy measurements.
 - Do not invent cryptographic primitives or claim production-grade protection based on a prototype.
 
-## 3. Proposed repository structure
+## 3. Current implementation update\n\nThe branch now includes a controlled tool-execution PEP in `src/kazyxguard/tool_guard.py`. It enforces authorization before calling explicitly registered Python handlers, validates per-tool arguments, denies unregistered tools, and requires a pre-execution audit sink. Regression tests cover allowed execution, default denial without invocation, unregistered tools, invalid arguments, and audit failure. This is a local callable boundary only; MCP transport integration and durable audit remain future work.\n\n## 4. Proposed repository structure
 
 The structure below is a target, not a claim about files that already exist.
 
@@ -87,7 +87,7 @@ kazyxguard/
 
 Create modules only when there is a concrete implementation or an agreed milestone for them. Avoid empty packages that imply unsupported functionality.
 
-## 4. Security and engineering rules
+## 5. Security and engineering rules
 
 - **Default deny:** absence of an applicable rule must not grant access.
 - **Server-side enforcement:** an agent, prompt, or client cannot override the policy engine.
@@ -99,7 +99,7 @@ Create modules only when there is a concrete implementation or an agreed milesto
 - **Safe testing:** security scenarios must use isolated fixtures and systems the operator is authorized to test.
 - **Honest claims:** document limitations and distinguish tested behaviour from planned features.
 
-## 5. Acceptance criteria for the first milestone
+## 6. Acceptance criteria for the first milestone
 
 The Core milestone is complete only when all of the following are true:
 
@@ -112,7 +112,7 @@ The Core milestone is complete only when all of the following are true:
 - Unit tests cover allow, deny, default-deny, invalid input, and rule-conflict cases.
 - A new developer can install the project and run the test suite using documented commands.
 
-## 6. Working sequence
+## 7. Working sequence
 
 1. Confirm this baseline and the target Python/runtime constraints.
 2. Add the architecture and threat-model documents.
@@ -122,11 +122,11 @@ The Core milestone is complete only when all of the following are true:
 6. Review the Core before introducing an API or AI/MCP integrations.
 7. Add each subsequent component behind tests and documented security boundaries.
 
-## 7. Out of scope for the first release
+## 8. Out of scope for the first release
 
 The first milestone does not claim endpoint protection, network-wide enforcement, production identity management, autonomous incident response, complete prompt-injection prevention, production-ready post-quantum security, or homomorphic-encryption support. Those require separate designs, integrations, threat models, and validation.
 
-## 8. Evidence expected for each milestone
+## 9. Evidence expected for each milestone
 
 Each milestone should include:
 - the objective and explicit scope;
