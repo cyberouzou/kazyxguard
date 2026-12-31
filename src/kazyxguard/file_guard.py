@@ -64,7 +64,11 @@ class ProtectedFileService:
         file_fd: int | None = None
         try:
             for component in parts[:-1]:
-                next_fd = os.open(component, directory_flags | getattr(os, "O_CLOEXEC", 0), dir_fd=current_fd)
+                next_fd = os.open(
+                    component,
+                    directory_flags | getattr(os, "O_CLOEXEC", 0),
+                    dir_fd=current_fd,
+                )
                 if current_fd != directory_fd:
                     os.close(current_fd)
                 current_fd = next_fd
