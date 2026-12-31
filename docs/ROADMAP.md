@@ -1,14 +1,12 @@
 # KazyxGuard Development Roadmap
 
-> Status: planning baseline — implementation not yet validated.
+> Status: incremental implementation in progress on `docs/initial-roadmap`.
 >
-> This roadmap defines an incremental path from the current repository skeleton to a testable defensive security platform. Planned capabilities must not be presented as implemented until code and tests demonstrate them.
+> The repository now has a deterministic policy engine, a local protected-file PEP, regression tests, CI, and a minimal bearer-token-authenticated FastAPI adapter. Planned capabilities must not be presented as implemented until code and tests demonstrate them.
 
 ## 1. Current baseline
 
-The default branch currently contains the project README and a Python-oriented `.gitignore`. The README defines four intended components: Core, AI Shield, Sentinel, and Crypto. There is not yet an implementation, test suite, dependency manifest, or continuous-integration workflow in the repository.
-
-This is a documentation-first baseline. The first engineering milestone is a small, auditable Zero Trust policy engine, not a complete security platform.
+The default branch remains untouched; implementation work is being done on `docs/initial-roadmap`. That branch contains the Python package, strict JSON policy loader, deterministic policy evaluator, protected-file PEP, FastAPI adapter, tests, demo fixtures, and CI. This is still a prototype, not a complete security platform.
 
 ## 2. Scope and priorities
 
@@ -36,7 +34,7 @@ Initial behaviour:
 4. Record an audit event without secrets or unnecessary personal data.
 5. Keep policy evaluation deterministic and independent of any LLM-generated recommendation.
 
-The first version should be a Python library. Add a FastAPI interface only after the policy model and unit tests are stable. An API must not be treated as an authentication system by itself.
+The first version was implemented as a Python library; a minimal FastAPI adapter now exposes a protected-file read endpoint. Its bearer-token-to-subject mapping is injected by the trusted application. An API endpoint alone is not an identity provider, and this demo is not production-ready.
 
 ### P2 — AI Shield
 
