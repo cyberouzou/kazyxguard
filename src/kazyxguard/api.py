@@ -41,7 +41,9 @@ def create_app(
             or not subject.strip()
             or subject != subject.strip()
         ):
-            raise ValueError("mapped subjects must be non-empty strings without surrounding whitespace")
+            raise ValueError(
+                "mapped subjects must be non-empty strings without surrounding whitespace"
+            )
 
     app = FastAPI(
         title="KazyxGuard API",
