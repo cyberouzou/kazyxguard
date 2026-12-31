@@ -30,7 +30,7 @@ def create_app(
     """
     if not token_subjects:
         raise ValueError("at least one API token must be configured")
-    if any(not token or not subject.strip() for token, subject in token_subjects.items()):
+    if any(not token or not token.isascii() or not subject.strip() for token, subject in token_subjects.items()):
         raise ValueError("tokens and mapped subjects must be non-empty")
 
     app = FastAPI(
@@ -45,6 +45,8 @@ def create_app(
         scheme, separator, supplied_token = authorization.partition(" ")
         if scheme.lower() != "bearer" or not separator or not supplied_token:
             raise HTTPException(status_code=401, detail="Invalid bearer authentication")
+        if not supplied_token.isascii():
+            raise HTTPException(status_code=401, detail="Invalid bearer token")
         subject = None
         for expected_token, mapped_subject in token_subjects.items():
             if hmac.compare_digest(supplied_token, expected_token):
