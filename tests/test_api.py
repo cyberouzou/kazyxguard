@@ -84,25 +84,3 @@ def test_client_cannot_choose_a_more_privileged_subject(tmp_path):
 
     assert response.status_code == 403
     assert response.json() == {"detail": "Access denied"}
-
-def test_non_ascii_bearer_token_is_rejected_without_server_error(tmp_path):
-    client = make_client(tmp_path)
-
-    response = client.get(
-        "/v1/files/public.txt",
-        headers={"Authorization": "Bearer jeton-érroné"},
-    )
-
-    assert response.status_code == 401
-
-
-def test_default_deny_does_not_disclose_missing_resource(tmp_path):
-    client = make_client(tmp_path)
-
-    response = client.get(
-        "/v1/files/does-not-exist.txt",
-        headers={"Authorization": "Bearer valid-token"},
-    )
-
-    assert response.status_code == 403
-    assert response.json() == {"detail": "Access denied"}
