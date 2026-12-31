@@ -20,7 +20,7 @@ def make_client(tmp_path):
             PolicyRule("agent:research", "file:read", "private.txt", Effect.DENY),
         ]
     )
-    service = ProtectedFileService(tmp_path, policy)
+    service = ProtectedFileService(tmp_path, policy, audit_sink=lambda event: None)
     app = create_app(
         service,
         {RESEARCH_TOKEN: "agent:research", OTHER_TOKEN: "agent:other"},
@@ -102,7 +102,7 @@ def test_default_deny_does_not_disclose_missing_resource(tmp_path):
 
 def test_api_rejects_short_bearer_tokens(tmp_path):
     (tmp_path / "public.txt").write_text("content", encoding="utf-8")
-    service = ProtectedFileService(tmp_path, PolicyEngine())
+    service = ProtectedFileService(tmp_path, PolicyEngine(), audit_sink=lambda event: None)
 
     with pytest.raises(ValueError, match="at least 32 characters"):
         create_app(service, {"short": "agent:research"})
