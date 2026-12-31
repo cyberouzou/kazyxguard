@@ -23,12 +23,14 @@ Expose the existing policy-enforced file service through a small HTTP interface 
 ```bash
 python -m pip install -e ".[dev]"
 export KAZYXGUARD_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf 'Copy this token into terminal 2: %s\n' "$KAZYXGUARD_API_TOKEN"
 python examples/run_api.py
 ```
 
-In a second terminal, set the same token and call:
+In a second terminal, export the copied token and call:
 
 ```bash
+export KAZYXGUARD_API_TOKEN='PASTE_TOKEN_FROM_TERMINAL_1'
 curl -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/docs/public.txt
 curl -i -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/secrets/credentials.txt
 ```
