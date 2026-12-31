@@ -70,7 +70,7 @@ pytest -q
 ruff check .
 ```
 
-See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations.
+See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations. The repository also contains a controlled tool-execution PEP; see [its contract and limitations](docs/TOOL_EXECUTION.md).
 
 ### Run the authenticated API locally
 
