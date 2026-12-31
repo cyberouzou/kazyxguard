@@ -1,140 +1,104 @@
-# KazyxGuard Development Roadmap
+# KazyxGuard — Roadmap
 
-> Status: incremental implementation in progress on `docs/initial-roadmap`.
->
-> The repository now has a deterministic policy engine, a local protected-file PEP, regression tests, CI, and a minimal bearer-token-authenticated FastAPI adapter. Planned capabilities must not be presented as implemented until code and tests demonstrate them.
+**Reference branch:** `main`  
+**Status:** experimental security prototype; not production-ready.
 
-## 1. Current baseline
+This roadmap distinguishes implemented controls from research goals. A capability is considered implemented only when code, tests, and reproducible evidence support the claim.
 
-The default branch remains untouched; implementation work is being done on `docs/initial-roadmap`. That branch contains the Python package, strict JSON policy loader, deterministic policy evaluator, protected-file PEP, FastAPI adapter, tests, demo fixtures, and CI. This is still a prototype, not a complete security platform.
+## Current baseline
 
-## 2. Scope and priorities
+The current repository contains:
 
-### P0 — Repository foundations
+- a deterministic policy decision point (PDP) with exact subject/action/resource matching, explicit deny, and default-deny;
+- strict JSON policy loading, including duplicate-key rejection and input-size limits;
+- a read-only protected-file policy enforcement point (PEP);
+- descriptor-relative file opening on supported POSIX systems, rejecting symlink components and non-regular files, with a 1 MiB default read limit;
+- a local FastAPI adapter that maps bearer tokens to server-side subjects, requires tokens of at least 32 ASCII characters, and sets no-cache and anti-sniffing response headers;
+- a controlled Python tool executor that authorizes explicitly registered handlers before invocation and fails closed if the pre-execution audit write fails;
+- unit/integration tests, runnable demonstrations, GitHub Actions, Ruff, architecture documentation, and a threat model.
 
-- Keep changes incremental and reviewable through feature branches and pull requests.
-- Establish a supported Python version, dependency management, code formatting/linting, and automated tests.
-- Define security requirements, threat assumptions, and acceptance criteria before adding integrations.
-- Never commit credentials, private keys, real user data, local environments, or generated test artifacts.
+The API demonstration is intended for loopback use. It does not provide TLS, token rotation/revocation, an external identity provider, rate limiting, durable audit storage, or a process/OS sandbox. File access is protected only when it passes through the PEP. The file service's audit sink remains optional; deployments that require auditable access must configure a reliable sink.
 
-### P1 — KazyxGuard Core (first functional milestone)
-
-Implement a local policy decision library with a small, explicit data model.
-
-Initial inputs:
-- **Subject:** the identity requesting an action.
-- **Action:** the operation being requested.
-- **Resource:** the object or service targeted.
-- **Context:** optional, explicitly defined attributes used by a rule.
-
-Initial behaviour:
-1. Deny by default when no rule matches.
-2. Allow only when an explicit rule matches the subject, action, and resource.
-3. Return a structured decision with a stable reason code.
-4. Record an audit event without secrets or unnecessary personal data.
-5. Keep policy evaluation deterministic and independent of any LLM-generated recommendation.
-
-The first version was implemented as a Python library; a minimal FastAPI adapter now exposes a protected-file read endpoint. Its bearer-token-to-subject mapping is injected by the trusted application. An API endpoint alone is not an identity provider, and this demo is not production-ready.
-
-### P2 — AI Shield
-
-- Add a controlled tool-execution boundary for AI agents and MCP integrations.
-- Treat retrieved documents and tool outputs as untrusted data, never as policy or system instructions.
-- Require the Core policy engine to authorize each sensitive tool call.
-- Build benign, reproducible tests for indirect prompt injection, tool misuse, and privilege escalation attempts.
-- Keep model output separate from the trusted enforcement decision.
-
-### P3 — Sentinel
-
-- Create isolated, authorized attack simulations and expected outcomes.
-- Record prevention, detection, false-positive, and false-negative results.
-- Store test configuration, dependency versions, timestamps, and evidence needed to reproduce a run.
-- Distinguish prevention by policy enforcement from detection after an event.
-
-### P4 — Crypto experiments
-
-- Define a threat model and select established, maintained cryptographic libraries.
-- Start with integrity verification and cryptographic-agility interfaces.
-- Add post-quantum algorithms only through documented, standards-aligned experiments.
-- Treat homomorphic encryption as a separate research module with performance and accuracy measurements.
-- Do not invent cryptographic primitives or claim production-grade protection based on a prototype.
-
-## 3. Current implementation update\n\nThe branch now includes a controlled tool-execution PEP in `src/kazyxguard/tool_guard.py`. It enforces authorization before calling explicitly registered Python handlers, validates per-tool arguments, denies unregistered tools, and requires a pre-execution audit sink. Regression tests cover allowed execution, default denial without invocation, unregistered tools, invalid arguments, and audit failure. This is a local callable boundary only; MCP transport integration and durable audit remain future work.\n\n## 4. Proposed repository structure
-
-The structure below is a target, not a claim about files that already exist.
+## Architecture and decision flow
 
 ```text
-kazyxguard/
-├── README.md
-├── pyproject.toml
-├── .gitignore
-├── src/
-│   └── kazyxguard/
-│       ├── core/
-│       ├── ai_shield/
-│       ├── sentinel/
-│       └── crypto/
-├── tests/
-│   ├── unit/
-│   ├── integration/
-│   └── security/
-└── docs/
-    ├── ROADMAP.md
-    ├── ARCHITECTURE.md
-    ├── THREAT_MODEL.md
-    └── testing/
+Caller / API adapter
+  └─ establish trusted subject from server-side authentication mapping
+      └─ PEP (file or registered tool)
+          ├─ validate request and canonical resource identifier
+          ├─ PDP / Core: exact policy decision, default deny
+          ├─ audit decision before protected side effect, when sink configured
+          └─ execute only the authorized, bounded operation
 ```
 
-Create modules only when there is a concrete implementation or an agreed milestone for them. Avoid empty packages that imply unsupported functionality.
+Security-sensitive decisions must not depend on an LLM's assertion that an action is safe. AI components may propose an action; the trusted enforcement layer independently authorizes it. Retrieved documents, prompts, model output, and tool results are untrusted data.
 
-## 5. Security and engineering rules
+## Priority 0 — Release hygiene and verification
 
-- **Default deny:** absence of an applicable rule must not grant access.
-- **Server-side enforcement:** an agent, prompt, or client cannot override the policy engine.
-- **Least privilege:** permissions must be narrow in action and resource scope.
-- **Input validation:** reject malformed or ambiguous policy data.
-- **Auditability:** use structured events with stable fields and reason codes; never log secrets.
-- **Reproducibility:** tests must run locally with documented commands and deterministic fixtures.
-- **Dependency hygiene:** pin or lock dependencies appropriately and review security advisories.
-- **Safe testing:** security scenarios must use isolated fixtures and systems the operator is authorized to test.
-- **Honest claims:** document limitations and distinguish tested behaviour from planned features.
+- Keep `main` as the reference branch and require green CI before declaring a change verified.
+- Test on the supported Python versions; maintain a reproducible dependency strategy and review security advisories.
+- Keep secrets, credentials, real user data, virtual environments, and generated campaign output out of Git.
+- Ensure all examples run from a clean checkout and keep documentation consistent with actual commands.
+- Record each security change with regression tests and an explicit statement of residual risk.
 
-## 6. Acceptance criteria for the first milestone
+## Priority 1 — Core and enforcement
 
-The Core milestone is complete only when all of the following are true:
+- Keep policy parsing strict and deterministic.
+- Expand tests for malformed identities, policy edge cases, audit failures, and filesystem races.
+- Make audit requirements explicit per operation; where audit is mandatory, failure must prevent the side effect.
+- Define policy versioning, controlled reload, and administrator ownership/permissions before adding dynamic policy updates.
+- Keep the file root and all parent directories administrator-controlled; the application must not run with broader filesystem privileges than necessary.
 
-- A matching explicit allow rule produces an allow decision.
-- A matching explicit deny rule produces a deny decision.
-- An unknown subject, action, or resource is denied by default.
-- Conflicting or malformed rules are rejected or resolved by a documented, deterministic rule.
-- Decisions include stable reason codes and can be tested without an LLM.
-- Audit events are structured and do not contain secrets.
-- Unit tests cover allow, deny, default-deny, invalid input, and rule-conflict cases.
-- A new developer can install the project and run the test suite using documented commands.
+## Priority 2 — Production-grade identity and API boundary
 
-## 7. Working sequence
+Before any non-local deployment:
+- replace the demonstration token map with a reviewed identity integration and explicit token lifecycle (issue, rotate, revoke);
+- use TLS at a trusted ingress, rate limiting, request-size limits, timeouts, and deployment secrets management;
+- separate liveness from readiness and avoid exposing sensitive diagnostics;
+- add a production configuration model with safe defaults and startup validation;
+- test authentication bypass, malformed authorization headers, abuse limits, and error handling.
 
-1. Confirm this baseline and the target Python/runtime constraints.
-2. Add the architecture and threat-model documents.
-3. Create the minimal Python package and test configuration.
-4. Implement the policy model and deterministic evaluator.
-5. Add unit tests and demonstrate the acceptance criteria.
-6. Review the Core before introducing an API or AI/MCP integrations.
-7. Add each subsequent component behind tests and documented security boundaries.
+Do not expose the current demo API directly to an untrusted network.
 
-## 8. Out of scope for the first release
+## Priority 3 — Durable audit and operations
 
-The first milestone does not claim endpoint protection, network-wide enforcement, production identity management, autonomous incident response, complete prompt-injection prevention, production-ready post-quantum security, or homomorphic-encryption support. Those require separate designs, integrations, threat models, and validation.
+- Implement an append-only or otherwise tamper-evident audit backend with access control, retention, integrity verification, and documented failure policy.
+- Define event schemas, correlation IDs, clock handling, and privacy/retention rules.
+- Add health/readiness checks, structured operational logs, metrics, and alerting without recording credentials, prompts, private keys, or protected content.
+- Test storage outage, disk-full behaviour, rotation, and recovery.
 
-## 9. Evidence expected for each milestone
+## Priority 4 — AI Shield and MCP
 
-Each milestone should include:
-- the objective and explicit scope;
-- architecture and trust boundaries;
-- setup and test commands;
-- positive and negative test cases;
-- observed results and known limitations;
-- dependency/runtime versions;
-- a reviewable commit or pull request.
+- Implement an actual MCP client/server adapter; the current controlled tool executor is not MCP transport support.
+- Bind authenticated principals to tool permissions outside model-controlled content.
+- Authorize every tool invocation independently; never derive permissions from prompt text, retrieved content, or model output.
+- Validate schemas and enforce per-tool timeouts, resource limits, output limits, and cancellation.
+- Build isolated regression scenarios for indirect prompt injection, confused-deputy behaviour, tool shadowing, and privilege escalation.
+- Treat tool outputs as untrusted and prevent downstream components from interpreting them as trusted instructions.
 
-A feature is considered implemented only when the code, tests, and evidence support the claim.
+## Priority 5 — Sentinel / security evaluation
+
+- Build reproducible, isolated defensive test scenarios with expected outcomes.
+- Measure prevention, detection, false positives/negatives, latency, and resource overhead separately.
+- Store sanitized evidence, versions, configuration hashes, and commands needed to reproduce results.
+- Avoid claiming attack prevention based only on detection or on a small set of synthetic tests.
+
+## Priority 6 — Cryptography and privacy research
+
+- Start with established libraries, threat models, and standards-aligned interfaces.
+- Explore post-quantum cryptography and crypto-agility in a separate module with explicit algorithm and interoperability tests.
+- Explore homomorphic encryption as an isolated research module with performance and accuracy measurements.
+- Never invent cryptographic primitives or describe these research goals as implemented protections until the code and evaluation exist.
+
+## Release acceptance criteria
+
+A release candidate requires, at minimum:
+
+1. All tests, demos, lint checks, and supported-runtime CI jobs pass.
+2. Default-deny and explicit-deny behaviour are demonstrated by tests.
+3. Invalid credentials and invalid policy documents fail closed.
+4. Protected operations are not executed if authorization or required pre-execution audit fails.
+5. Filesystem boundary tests cover traversal, symlinks, non-regular files, and oversized input.
+6. Setup instructions work from a clean environment.
+7. Threat model, architecture, API contract, and known limitations match the implementation.
+8. No claim of production readiness is made without a separate deployment review and security assessment.
