@@ -88,4 +88,4 @@ export KAZYXGUARD_API_TOKEN='PASTE_TOKEN_FROM_TERMINAL_1'
 curl -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/docs/public.txt
 ```
 
-The API listens on loopback only. Its demo token maps to the fixed identity `agent:research`; the client does not supply the subject. Do not expose this demo directly to a network or treat it as production authentication. See [the architecture](docs/ARCHITECTURE.md) and [Day 4 report](docs/DAY4_REPORT.md).
+The API listens on loopback only. Its demo token maps to the fixed identity `agent:research`; the client does not supply the subject. Do not expose this demo directly to a network or treat it as production authentication. See the [architecture](docs/ARCHITECTURE.md), [HTTP API contract](docs/API_CONTRACT.md), [threat model](docs/THREAT_MODEL.md), and [Day 4 report](docs/DAY4_REPORT.md).
