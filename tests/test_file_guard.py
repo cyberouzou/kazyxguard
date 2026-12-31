@@ -67,7 +67,7 @@ def test_symlink_cannot_escape_protected_root(service, protected_root, tmp_path)
     except (OSError, NotImplementedError):
         pytest.skip("symlink creation is not supported in this environment")
 
-    with pytest.raises(ValueError, match="outside the protected root"):
+    with pytest.raises(ValueError, match="unavailable or unsafe to open"):
         service.read_text("agent:research", "docs/escape.txt")
 
 
@@ -101,3 +101,37 @@ def test_denied_access_is_audited(protected_root):
 
     assert events[0]["allowed"] is False
     assert events[0]["reason_code"] == "DEFAULT_DENY"
+
+
+
+def test_symlink_inside_root_is_rejected(service, protected_root):
+    target = protected_root / "docs" / "public.txt"
+    link = protected_root / "docs" / "alias.txt"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not supported in this environment")
+
+    with pytest.raises(ValueError, match="unavailable or unsafe to open"):
+        service.read_text("agent:research", "docs/alias.txt")
+
+
+def test_file_size_limit_is_enforced(protected_root):
+    large = protected_root / "docs" / "large.txt"
+    large.write_text("x" * 20, encoding="utf-8")
+    service = ProtectedFileService(
+        protected_root,
+        PolicyEngine(
+            [PolicyRule("agent:research", "file:read", "docs/large.txt", Effect.ALLOW)]
+        ),
+        max_file_bytes=10,
+    )
+
+    with pytest.raises(ValueError, match="size limit"):
+        service.read_text("agent:research", "docs/large.txt")
+
+
+@pytest.mark.parametrize("path", ["", "./docs/public.txt", "docs//public.txt", "docs/"])
+def test_ambiguous_paths_are_rejected(service, path):
+    with pytest.raises(ValueError):
+        service.read_text("agent:research", path)
