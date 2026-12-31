@@ -77,12 +77,14 @@ See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security 
 ```bash
 python -m pip install -e ".[dev]"
 export KAZYXGUARD_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf 'Copy this token into terminal 2: %s\n' "$KAZYXGUARD_API_TOKEN"
 python examples/run_api.py
 ```
 
-In another terminal, use the same token:
+In a second terminal, paste the token printed by terminal 1, then call the endpoint:
 
 ```bash
+export KAZYXGUARD_API_TOKEN='PASTE_TOKEN_FROM_TERMINAL_1'
 curl -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/docs/public.txt
 ```
 
