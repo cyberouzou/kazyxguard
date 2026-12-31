@@ -19,7 +19,7 @@ Turn the policy evaluator into a demonstrable local enforcement path and make th
 
 ## Validation status
 
-The most recent completed workflow before the final Day 3 commits had 40 tests passing, but Ruff failed on two style issues. Those were corrected. The current final commit must still be checked in GitHub Actions before claiming the branch is green.
+At the time of this report, the latest workflow had 43 tests passing and the demo passing, but Ruff failed on import formatting. During the Day 4 work, the import formatting was corrected and the API-inclusive suite passed: 49 tests, protected-file demo, and Ruff all succeeded in GitHub Actions run [52986949839](https://github.com/cyberouzou/kazyxguard/actions/runs/52986949839).
 
 ## Run locally
 
