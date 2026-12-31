@@ -36,6 +36,10 @@ class ToolSpec:
             raise ValueError("tool argument validator must be callable")
 
 
+class PostExecutionAuditError(RuntimeError):
+    """A tool ran, but its outcome could not be recorded; automatic retries are unsafe."""
+
+
 class ControlledToolExecutor:
     """Authorize each registered tool call before executing its handler.
 
@@ -98,15 +102,39 @@ class ControlledToolExecutor:
         if not decision.allowed:
             raise PermissionError(f"{decision.reason_code}: access denied")
 
-        result = spec.handler(dict(arguments))
-        self._audit_sink(
-            {
-                "event_type": "tool_execution",
-                "allowed": True,
-                "reason_code": "EXECUTED",
-                "subject": subject,
-                "action": "tool:invoke",
-                "resource": resource,
-            }
-        )
+        try:
+            result = spec.handler(dict(arguments))
+        except Exception:
+            try:
+                self._audit_sink(
+                    {
+                        "event_type": "tool_execution",
+                        "allowed": True,
+                        "reason_code": "HANDLER_FAILED",
+                        "subject": subject,
+                        "action": "tool:invoke",
+                        "resource": resource,
+                    }
+                )
+            except Exception as audit_exc:
+                raise PostExecutionAuditError(
+                    "tool handler failed and its outcome could not be audited"
+                ) from audit_exc
+            raise
+
+        try:
+            self._audit_sink(
+                {
+                    "event_type": "tool_execution",
+                    "allowed": True,
+                    "reason_code": "EXECUTED",
+                    "subject": subject,
+                    "action": "tool:invoke",
+                    "resource": resource,
+                }
+            )
+        except Exception as audit_exc:
+            raise PostExecutionAuditError(
+                "tool executed but outcome audit failed; do not retry automatically"
+            ) from audit_exc
         return result
