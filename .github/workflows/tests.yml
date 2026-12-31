@@ -24,5 +24,7 @@ jobs:
         run: python -m pytest
       - name: Run protected-file demo
         run: python examples/demo_protected_files.py
-      - name: Run controlled tool demo\n        run: python examples/demo_controlled_tools.py\n      - name: Check lint
+      - name: Run controlled tool demo
+        run: python examples/demo_controlled_tools.py
+      - name: Check lint
         run: python -m ruff check .
