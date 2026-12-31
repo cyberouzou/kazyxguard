@@ -3,7 +3,11 @@ from __future__ import annotations
 import pytest
 
 from kazyxguard.core import Effect, PolicyEngine, PolicyRule
-from kazyxguard.tool_guard import ControlledToolExecutor, ToolSpec
+from kazyxguard.tool_guard import (
+    ControlledToolExecutor,
+    PostExecutionAuditError,
+    ToolSpec,
+)
 
 
 def test_allowed_tool_is_executed_and_audited():
@@ -105,3 +109,48 @@ def test_tool_names_and_registry_keys_are_validated():
             {"different": ToolSpec("echo", lambda args: None, lambda args: True)},
             lambda event: None,
         )
+
+
+
+def test_handler_failure_is_audited_without_recording_arguments():
+    events = []
+
+    def fail_handler(args):
+        raise RuntimeError("handler failed")
+
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:fail", Effect.ALLOW)]
+        ),
+        {"fail": ToolSpec("fail", fail_handler, lambda args: True)},
+        events.append,
+    )
+
+    with pytest.raises(RuntimeError, match="handler failed"):
+        executor.invoke("agent:test", "fail", {"secret": "never-log-this"})
+
+    assert events[0]["allowed"] is True
+    assert events[1]["event_type"] == "tool_execution"
+    assert events[1]["reason_code"] == "HANDLER_FAILED"
+    assert "never-log-this" not in str(events)
+
+
+def test_post_execution_audit_failure_warns_against_automatic_retry():
+    calls = []
+
+    def audit_sink(event):
+        if event["event_type"] == "tool_execution":
+            raise OSError("audit unavailable after execution")
+
+    executor = ControlledToolExecutor(
+        PolicyEngine(
+            [PolicyRule("agent:test", "tool:invoke", "tool:once", Effect.ALLOW)]
+        ),
+        {"once": ToolSpec("once", lambda args: calls.append("called"), lambda args: True)},
+        audit_sink,
+    )
+
+    with pytest.raises(PostExecutionAuditError, match="do not retry automatically"):
+        executor.invoke("agent:test", "once", {})
+
+    assert calls == ["called"]
