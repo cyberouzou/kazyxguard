@@ -15,7 +15,8 @@ Expose the existing policy-enforced file service through a small HTTP interface 
 - Added API integration tests for health, missing/invalid credentials, allowed reads, explicit denial, and attempted subject spoofing.
 - Added `examples/run_api.py`, which listens on `127.0.0.1:8000`, requires a random token of at least 32 characters, maps it to the demo identity, and emits JSON audit events without file contents.
 - Declared FastAPI and Uvicorn runtime dependencies and HTTPX for API tests.
-- Updated README, architecture, and roadmap to describe the actual implementation and distinguish it from future modules.
+- Updated README, architecture, roadmap, and threat model to describe the actual implementation and distinguish it from future modules.
+- Added `docs/API_CONTRACT.md` with endpoint semantics, status codes, identity mapping, audit behavior, and operational limitations.
 - Fixed two Day 3 demo issues: Ruff import grouping and printing “ALLOW” before the read had actually succeeded.
 
 ## How to run
