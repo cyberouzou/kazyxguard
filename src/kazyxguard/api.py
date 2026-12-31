@@ -28,6 +28,7 @@ def create_app(
     Callers never submit a subject identifier; it is derived from the token
     mapping. This is a minimal prototype, not a complete identity provider.
     """
+    token_subjects = dict(token_subjects)
     if not token_subjects:
         raise ValueError("at least one API token must be configured")
     if any(not token or not token.isascii() or not subject.strip() for token, subject in token_subjects.items()):
