@@ -33,7 +33,7 @@ Include, where safe:
 
 - PEPs govern only operations that pass through them. They do not replace Unix permissions, process isolation, network controls, or host hardening.
 - The file PEP uses descriptor-relative opens and no-follow flags on supported POSIX systems and rejects symlinks. The configured root and its parent directories must still be controlled by a trusted administrator.
-- The file service's audit sink is optional. Configure a reliable sink when access must be auditable; the current sample output is not durable or tamper-evident.
+- The file service requires a pre-operation audit sink and fails closed if the sink raises. The example output is not durable or tamper-evident; production needs reliable, access-controlled storage.
 - The API token map is a local demonstration identity binding, not a full identity provider. The demo has no TLS termination, token rotation/revocation, or rate limiting.
 - The controlled tool executor does not implement MCP transport, sandbox handlers, or neutralize prompt injection.
 - No production-readiness or formal security-assessment claim is made.
