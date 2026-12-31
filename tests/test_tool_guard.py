@@ -66,18 +66,21 @@ def test_unregistered_tool_is_denied_even_if_policy_would_allow():
 
 def test_invalid_arguments_never_reach_handler():
     calls = []
+    events = []
     executor = ControlledToolExecutor(
         PolicyEngine(
             [PolicyRule("agent:test", "tool:invoke", "tool:echo", Effect.ALLOW)]
         ),
         {"echo": ToolSpec("echo", lambda args: calls.append(args), lambda args: False)},
-        lambda event: None,
+        events.append,
     )
 
     with pytest.raises(ValueError, match="validation"):
         executor.invoke("agent:test", "echo", {"unexpected": True})
 
     assert calls == []
+    assert events[0]["allowed"] is False
+    assert events[0]["reason_code"] == "INVALID_ARGUMENTS"
 
 
 def test_audit_failure_prevents_tool_execution():
