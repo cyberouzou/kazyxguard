@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "subject": "agent:research",
+      "action": "file:read",
+      "resource": "docs/public.txt",
+      "effect": "allow"
+    },
+    {
+      "subject": "agent:research",
+      "action": "file:read",
+      "resource": "secrets/credentials.txt",
+      "effect": "deny"
+    }
+  ]
+}

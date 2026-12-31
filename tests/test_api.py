@@ -1,0 +1,97 @@
+"""Integration tests for the authenticated HTTP boundary."""
+
+from fastapi.testclient import TestClient
+
+from kazyxguard.api import create_app
+from kazyxguard.core import Effect, PolicyEngine, PolicyRule
+from kazyxguard.file_guard import ProtectedFileService
+
+
+def make_client(tmp_path):
+    (tmp_path / "public.txt").write_text("public test content", encoding="utf-8")
+    (tmp_path / "private.txt").write_text("private test content", encoding="utf-8")
+    policy = PolicyEngine(
+        [
+            PolicyRule("agent:research", "file:read", "public.txt", Effect.ALLOW),
+            PolicyRule("agent:research", "file:read", "private.txt", Effect.DENY),
+        ]
+    )
+    service = ProtectedFileService(tmp_path, policy)
+    app = create_app(
+        service,
+        {"valid-token": "agent:research", "other-token": "agent:other"},
+    )
+    return TestClient(app)
+
+
+def test_health_endpoint_is_available(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok"}
+
+
+def test_missing_or_invalid_token_is_rejected(tmp_path):
+    client = make_client(tmp_path)
+
+    assert client.get("/v1/files/public.txt").status_code == 401
+    assert (
+        client.get(
+            "/v1/files/public.txt",
+            headers={"Authorization": "Bearer invalid-token"},
+        ).status_code
+        == 401
+    )
+
+
+def test_valid_token_can_read_explicitly_allowed_file(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get(
+        "/v1/files/public.txt",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "resource": "public.txt",
+        "content": "public test content",
+    }
+
+
+def test_policy_denial_returns_forbidden_without_content(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get(
+        "/v1/files/private.txt",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Access denied"}
+    assert "private test content" not in response.text
+
+
+def test_client_cannot_choose_a_more_privileged_subject(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get(
+        "/v1/files/public.txt?subject=agent%3Aresearch",
+        headers={"Authorization": "Bearer other-token"},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Access denied"}
+
+def test_default_deny_does_not_disclose_missing_resource(tmp_path):
+    client = make_client(tmp_path)
+
+    response = client.get(
+        "/v1/files/does-not-exist.txt",
+        headers={"Authorization": "Bearer valid-token"},
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Access denied"}

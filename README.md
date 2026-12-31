@@ -57,3 +57,35 @@ Early development. Architecture, implementation, and security evaluations are ev
 ## Disclaimer
 
 KazyxGuard is intended for defensive security research, authorized testing, and educational purposes. Experimental results do not constitute a guarantee of production-grade security.
+
+
+## Run the Zero Trust file-access demo
+
+The first end-to-end slice contains a policy decision engine, a file-access enforcement point (PEP), and a minimal authenticated HTTP API. The local demo shows explicit allow, explicit deny, default deny, path traversal rejection, and audit events. The API derives the subject from a server-side bearer-token mapping; clients cannot choose their own identity.
+
+```bash
+python -m pip install -e ".[dev]"
+python examples/demo_protected_files.py
+pytest -q
+ruff check .
+```
+
+See [the demo guide](docs/DEMO_ZERO_TRUST.md) for expected results and security limitations. The repository also contains a controlled tool-execution PEP; see [its contract and limitations](docs/TOOL_EXECUTION.md).
+
+### Run the authenticated API locally
+
+```bash
+python -m pip install -e ".[dev]"
+export KAZYXGUARD_API_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+printf 'Copy this token into terminal 2: %s\n' "$KAZYXGUARD_API_TOKEN"
+python examples/run_api.py
+```
+
+In a second terminal, paste the token printed by terminal 1, then call the endpoint:
+
+```bash
+export KAZYXGUARD_API_TOKEN='PASTE_TOKEN_FROM_TERMINAL_1'
+curl -H "Authorization: Bearer $KAZYXGUARD_API_TOKEN" http://127.0.0.1:8000/v1/files/docs/public.txt
+```
+
+The API listens on loopback only. Its demo token maps to the fixed identity `agent:research`; the client does not supply the subject. Do not expose this demo directly to a network or treat it as production authentication. See the [architecture](docs/ARCHITECTURE.md), [HTTP API contract](docs/API_CONTRACT.md), [threat model](docs/THREAT_MODEL.md), and [Day 4 report](docs/DAY4_REPORT.md).
